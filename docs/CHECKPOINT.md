@@ -48,7 +48,7 @@ primitives.
 | 6 | Tooling: language server, profiler, gadget stdlib | **done** |
 | 7 | Recursion + formal verification of the lowering | **done** |
 
-**Test status: 135 backend tests, 172/172 frontend checks, all green, zero
+**Test status: 135 backend tests, 173/173 frontend checks, all green, zero
 warnings.**
 
 ### Phase 6 — done
@@ -202,7 +202,7 @@ Deliberately unfinished, scoped-out work — not bugs.
   solver is still cvc5 (`QF_FF`), which is *not* packaged for Ubuntu; z3 needs
   `--smt-dialect int` because it has no finite-field theory. Everything in the
   stdlib and all phase-7 work continues to prove via the decidable core.
-- **Toolchain — `Cargo.lock` needs local downgrades; never commit them.** See §6.
+- **Toolchain — `Cargo.lock` no longer needs local downgrades.** See §6.
 
 ---
 
@@ -226,7 +226,7 @@ containers, mtl) — there is no package manager in the loop, so *any* modern GH
 works; the build just uses the active `ghc`.
 ```
 make -C compiler all                       # → compiler/build/zkc
-make -C compiler test                      # frontend checks (172)
+make -C compiler test                      # frontend checks (173)
 ```
 
 **IDE / HLS.** Because this is a bare-`ghc` project (no cabal/stack), HLS needs
@@ -264,13 +264,14 @@ invariant.
 live in `backend/zkc-core/tests/fixtures/` and are **committed**, so `cargo test`
 needs no GHC and no absolute paths; `scripts/fixtures.sh --check` proves they are
 still byte-for-byte what the frontend emits (the emitter is deterministic, so the
-check is a plain `cmp`), and `scripts/fixtures.sh` regenerates them. Run the
+check is a plain diff), and `scripts/fixtures.sh` regenerates them. Run the
 check after touching the frontend or any of the four `.zkc` sources. Hand-written
 IR — the per-rule specs in `lowering_faithfulness_tests`, the negative fixtures in
 `core_tests` — is deliberately *not* under the script: no source compiles to it.
 
 **SMT:** z3 is installable (`apt-get install z3`) and the escalation path runs —
-see §4 for the invocation and the confirmed refutation. cvc5, the default and the
+see §4 for the invocation and the confirmed refutation. The query goes to the
+solver as a temp file rather than `/dev/stdin`, so this works on Windows too. cvc5, the default and the
 only one with native `QF_FF`, is still not packaged.
 
 ---
@@ -291,7 +292,7 @@ compiler/                        Haskell frontend (boot libraries only)
     Diagnose.hs, Json.hs         structured + JSON diagnostics (phase 6 J)
     Lsp.hs, Profile.hs           language server (K), cost profiler (L)
     Reference.hs, Field.hs, Diagnostics.hs
-  tests/Spec.hs                  158 frontend checks
+  tests/Spec.hs                  173 frontend checks
 examples/*.zkc                   iszero, divide, mul_square, relation,
                                  fri_verify{,_full,_fs,_idx},
                                  index_from_challenge{,_sound,16}, ...
