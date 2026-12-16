@@ -17,6 +17,11 @@ ZKC=compiler/build/zkc
 CHECK=backend/target/release/zkc-check
 mkdir -p build
 
+# The compiler defaults to cvc5, whose stock builds often lack finite-field
+# support. z3 settles everything below through the integer dialect.
+SMT=""
+if command -v z3 >/dev/null 2>&1; then SMT="--smt-solver z3 --smt-dialect int"; fi
+
 rule() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }
 
 if [ ! -x "$ZKC" ]; then echo "building compiler..."; make -C compiler all || exit 1; fi
@@ -72,7 +77,8 @@ expect_refused iszero iszero_forged "constraint system NOT satisfied"
 rule "4. Circuits the compiler now REJECTS (this is phase 2)"
 expect_failure() {
   echo "--- $1"
-  if $ZKC build "examples/$1" -o /dev/null 2>&1; then
+  # shellcheck disable=SC2086 -- SMT is a deliberate word-split list
+  if $ZKC build "examples/$1" -o /dev/null $SMT 2>&1; then
     echo "!!! expected a compile error, got success"; exit 1
   fi
 }
