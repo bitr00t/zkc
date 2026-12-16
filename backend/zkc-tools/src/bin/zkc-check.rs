@@ -214,9 +214,9 @@ fn check_r1cs(ir: &Ir, wire_values: &[Fr], verbose: bool) -> Result<ExitCode, St
 }
 
 /// The Plonkish path: lower, validate the lowering, self-check the witness —
-/// and stop. There is no Plonkish prover here; that is phase 5. This is the
-/// exact counterpart of how R1CS entered in phase 0: a checked arithmetization
-/// standing on its own, before any cryptography is bolted on.
+/// and stop. There is no Plonkish prover here. This is the exact counterpart of
+/// how R1CS entered in phase 0: a checked arithmetization standing on its own,
+/// before any cryptography is bolted on.
 fn build_plonkish(ir: &Ir, wire_values: &[Fr], verbose: bool) -> Result<ExitCode, String> {
     let circuit = lower_plonkish::<Fr>(ir)?;
 
@@ -259,8 +259,8 @@ fn build_plonkish(ir: &Ir, wire_values: &[Fr], verbose: bool) -> Result<ExitCode
     );
 
     println!(
-        "\nno Plonkish prover yet (phase 5): the circuit is lowered, validated and\n\
-         satisfied, but not proved. The R1CS path takes it all the way to a proof."
+        "\nno Plonkish prover yet: the circuit is lowered, validated and satisfied,\n\
+         but not proved. To prove a circuit, hand it to the STARK in `zkc-core`."
     );
     Ok(ExitCode::SUCCESS)
 }

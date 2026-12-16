@@ -71,11 +71,13 @@ module Zkc.Analysis.Smt
   , parseAnswer
   ) where
 
-import Control.Exception (IOException, try)
-import Data.Char (isDigit, isSpace)
-import Data.List (intercalate, sortOn)
+import Control.Exception (IOException, bracket, try)
+import Data.Char (isDigit, isSpace, toLower)
+import Data.List (intercalate, isSuffixOf, sortOn)
 import qualified Data.Map.Strict as Map
+import System.Directory (getTemporaryDirectory, removeFile)
 import System.Exit (ExitCode(..))
+import System.IO (hClose, hPutStr, hSetEncoding, openTempFile, utf8)
 import System.Process (readProcessWithExitCode)
 
 import Zkc.Analysis.Determinacy
@@ -124,17 +126,17 @@ defaultSmtConfig = SmtConfig
 
 -- | Timeout flags differ per solver and there is no standard for them, so the
 -- few we know about are spelled out and anything else gets none (the caller can
--- always pass args explicitly).
+-- always pass args explicitly). A Windows @.exe@ suffix is ignored: missing it
+-- would silently drop the timeout.
 defaultSolverArgs :: String -> Int -> [String]
 defaultSolverArgs command seconds
-  | command `endsWith` "cvc5" = ["--lang=smt2", "--tlimit=" ++ show (seconds * 1000)]
-  | command `endsWith` "z3" = ["-smt2", "-T:" ++ show seconds]
+  | "cvc5" `isSuffixOf` name = ["--lang=smt2", "--tlimit=" ++ show (seconds * 1000)]
+  | "z3" `isSuffixOf` name = ["-smt2", "-T:" ++ show seconds]
   | otherwise = []
   where
-    endsWith haystack needle =
-      let n = length needle
-          h = length haystack
-      in n <= h && drop (h - n) haystack == needle
+    lower = map toLower command
+    name | ".exe" `isSuffixOf` lower = take (length lower - 4) lower
+         | otherwise = lower
 
 -- Results ----------------------------------------------------------------
 
@@ -325,7 +327,8 @@ runSolver :: SmtConfig -> String -> IO SolverAnswer
 runSolver config text = do
   let args = maybe (defaultSolverArgs (smtCommand config) (smtTimeout config))
                    id (smtArgs config)
-  outcome <- try (readProcessWithExitCode (smtCommand config) (args ++ ["/dev/stdin"]) text)
+  outcome <- try $ withQueryFile text $ \path ->
+    readProcessWithExitCode (smtCommand config) (args ++ [path]) ""
   case outcome :: Either IOException (ExitCode, String, String) of
     Left err -> pure $ AnswerUnknown
       ("could not run solver '" ++ smtCommand config ++ "': " ++ show err)
@@ -336,6 +339,24 @@ runSolver config text = do
         AnswerUnknown reason
           | not (null (trim err)) -> pure (AnswerUnknown (reason ++ "; " ++ trim err))
         parsed -> pure parsed
+
+-- | Hand the query over as a real file. Solvers disagree on how to ask for
+-- stdin (@-in@, @-@, nothing at all), and @/dev/stdin@ does not exist on Windows.
+withQueryFile :: String -> (FilePath -> IO a) -> IO a
+withQueryFile text action = bracket create discard $ \(path, handle) -> do
+  hSetEncoding handle utf8
+  hPutStr handle text
+  hClose handle   -- Windows will not let the solver open it before this
+  action path
+  where
+    create = do
+      dir <- getTemporaryDirectory
+      openTempFile dir "zkc-query.smt2"
+    -- A leftover temp file is not worth losing the solver's answer over.
+    discard (path, handle) = do
+      hClose handle
+      _ <- try (removeFile path) :: IO (Either IOException ())
+      pure ()
 
 interpret :: String -> Int -> BodySystem -> Maybe FilePath
           -> SolverAnswer -> DeterminacyResult

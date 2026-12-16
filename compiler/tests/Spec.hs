@@ -14,7 +14,7 @@ import GHC.IO.Encoding (setLocaleEncoding)
 import Zkc.Analysis.Determinacy
 import qualified Zkc.Analysis.Poly as P
 import Zkc.Analysis.Smt
-  ( Dialect(..), Query(..), SolverAnswer(..), buildQuery, parseAnswer )
+  ( Dialect(..), Query(..), SolverAnswer(..), buildQuery, defaultSolverArgs, parseAnswer )
 import Zkc.Core.Elaborate (elaborate, Elaborated(..))
 import Zkc.Core.Ir
 import Zkc.Core.Passes (optimize, Stats(..))
@@ -1290,6 +1290,11 @@ cases =
         Nothing -> False )
 
   -- Reading the solver back ---------------------------------------------
+  , ( "smt: a solver named with a Windows .exe suffix still gets its timeout"
+    , defaultSolverArgs "C:\\tools\\z3.exe" 10 == defaultSolverArgs "z3" 10
+      && defaultSolverArgs "cvc5.EXE" 10 == defaultSolverArgs "cvc5" 10
+      && defaultSolverArgs "z3" 10 == ["-smt2", "-T:10"] )
+
   , ( "smt: unsat is read as proved"
     , parseAnswer "unsat\n" == AnswerUnsat )
 
