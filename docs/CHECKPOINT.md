@@ -252,22 +252,13 @@ cargo build --bin zkc-profile              # per-source-line cost attribution
 cargo build --bin zkc-check                # lower + self-check, --arith r1cs|plonkish
 ```
 
-**The old "recurring toolchain fix", explained and mostly gone.** Earlier
-checkpoints carried four `cargo update --precise` lines as a fix to reapply
-every session. They were never a defect in the repo — they are what an *older*
-cargo than the pinned one needs. Specifically, a distro cargo (Ubuntu 24.04
-ships 1.75.0, which is what a container without `rustup` gets) cannot parse
-`zeroize_derive 1.5.0`, because that crate is edition 2024 and 1.75 predates it.
-Retiring `zkc-prove` removed the arkworks Groth16 chain and with it the two
-`rayon` pins entirely. What is left, and only on an old cargo:
-```
-cargo update -p zeroize --precise 1.8.1
-cargo update -p zeroize_derive --precise 1.4.2
-```
-Local only — do **not** commit them; the committed lock is correct for the
-pinned toolchain. `ark-ff`/`ark-bn254` remain (they are how the project
-instantiates BN254, which is half the "generic over the field" invariant), which
-is why `zeroize` is still in the tree at all.
+**The old "recurring toolchain fix" is gone.** Earlier checkpoints carried
+`cargo update --precise` lines to reapply every session, so that a distro cargo
+(Ubuntu 24.04 ships 1.75.0) could read the dependency tree. Do not bring them
+back: `Cargo.lock` is now in format v4, which needs cargo 1.78 or newer, so use
+`rustup` and the pinned toolchain. `ark-ff`/`ark-bn254` (0.5) remain — they are
+how the project instantiates BN254, which is half the "generic over the field"
+invariant.
 
 **IR fixtures.** Four backend tests compile in real frontend output. The files
 live in `backend/zkc-core/tests/fixtures/` and are **committed**, so `cargo test`

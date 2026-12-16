@@ -34,6 +34,9 @@ check=0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# Byte-for-byte, except that a Windows checkout may carry CRLF line endings.
+same() { diff -q --strip-trailing-cr "$1" "$2" >/dev/null; }
+
 # The 64 bit names, comma-separated.
 all_bits() {
   local out="b0" i
@@ -173,7 +176,7 @@ for k in "${WIDTHS[@]}"; do
     file="${pair%%:*}"
     dir="${pair#*:}"
     if [ "$check" = 1 ]; then
-      if ! cmp -s "$tmp/$file" "$dir/$file"; then
+      if ! same "$tmp/$file" "$dir/$file"; then
         echo "DRIFT    $dir/$file is not what the generator produces"
         drift=1
       else
