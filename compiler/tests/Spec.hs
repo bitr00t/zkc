@@ -440,7 +440,9 @@ rejected (Right (Left failure)) = Just failure
 rejected _ = Nothing
 
 wireNamed :: String -> Ir -> WireId
-wireNamed name ir = head ([ iiWire i | i <- irInputs ir, iiName i == name ] ++ [-1])
+wireNamed name ir = case [ iiWire i | i <- irInputs ir, iiName i == name ] of
+  wire : _ -> wire
+  [] -> -1
 
 countOps :: (Op -> Bool) -> Ir -> Int
 countOps predicate ir = length [ () | n <- irNodes ir, predicate (nOp n) ]

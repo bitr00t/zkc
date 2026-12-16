@@ -101,11 +101,9 @@ orderGadgets gadgets = go [] Set.empty gadgets
     callees g = nub [ n | SInstance _ n _ _ _ <- gdBody g ]
 
     go done _ [] = Right (reverse done)
-    go done onStack pending = case pickReady done pending of
+    go done onStack pending@(first : _) = case pickReady done pending of
       Just g -> go (g : done) onStack (filter ((/= gdName g) . gdName) pending)
-      Nothing -> case pending of
-        (g:_) -> reportProblem g
-        []    -> Right (reverse done)
+      Nothing -> reportProblem first
       where
         doneNames = Set.fromList (map gdName done)
         pickReady _ [] = Nothing
@@ -235,13 +233,13 @@ goStmt gadgetMap enclosing st stmt = case stmt of
               , stOwnAsserts = a : stOwnAsserts st2 }
 
   SInstance bind gadgetName args line _ ->
-    instantiate gadgetMap enclosing st bind gadgetName args line
+    instantiate gadgetMap st bind gadgetName args line
 
 -- | Inline one instantiation into the flat IR and record its site.
-instantiate :: Map.Map String GadgetDef -> Maybe String -> St
+instantiate :: Map.Map String GadgetDef -> St
             -> InstanceBind -> String -> [Expr] -> Int
             -> Either Diagnostic St
-instantiate gadgetMap enclosing st bind gadgetName args line = do
+instantiate gadgetMap st bind gadgetName args line = do
   def <- case Map.lookup gadgetName gadgetMap of
     Just d -> Right d
     Nothing -> Left $ diagAt line ("unknown gadget '" ++ gadgetName ++ "'")
