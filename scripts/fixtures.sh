@@ -15,7 +15,7 @@
 # So: the fixtures are committed (cargo test stands alone — no GHC, no network,
 # no absolute paths) and this script proves they are byte-for-byte what the
 # frontend emits today. The emitter is deterministic, so --check is a plain
-# `cmp`. Run it after touching the frontend or any of the sources below.
+# diff. Run it after touching the frontend or any of the sources below.
 #
 # Hand-written IR is deliberately NOT listed here. lowering_faithfulness_tests
 # and the negative fixtures in core_tests carry IR that no source compiles to
@@ -50,6 +50,9 @@ mkdir -p "$DEST"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# Byte-for-byte, except that a Windows checkout may carry CRLF line endings.
+same() { diff -q --strip-trailing-cr "$1" "$2" >/dev/null; }
+
 drift=0
 for entry in "${SOURCES[@]}"; do
   name="${entry%%:*}"
@@ -68,7 +71,7 @@ for entry in "${SOURCES[@]}"; do
     if [ ! -f "$out" ]; then
       echo "MISSING  $out"
       drift=1
-    elif ! cmp -s "$tmp/$name.ir.json" "$out"; then
+    elif ! same "$tmp/$name.ir.json" "$out"; then
       echo "DRIFT    $out is not what $src compiles to"
       drift=1
     else
