@@ -182,7 +182,7 @@ checkProgramWith modulus assumed gadgetBodies circuitBody = do
       summary <-
         if gdName def `Set.member` assumed
           then Right (assumedSummary body)
-          else inScope (gdName def) True body (summariseGadget modulus done def body)
+          else inScope (gdName def) True body (summariseGadget modulus done body)
       Right (Map.insert (gdName def) summary done)
 
     inScope name isGadget body = either (Left . ProgramFailure name isGadget body) Right
@@ -207,14 +207,14 @@ gadgetSummaries modulus gadgetBodies =
   where
     proveNext acc (def, body) = do
       (done, out) <- acc
-      summary <- inScope (gdName def) body (summariseGadget modulus done def body)
+      summary <- inScope (gdName def) body (summariseGadget modulus done body)
       Right (Map.insert (gdName def) summary done, (def, summary) : out)
     inScope name body = either (Left . ProgramFailure name True body) Right
 
 -- | Prove one gadget definition and package the result as a 'Summary'.
-summariseGadget :: Integer -> Map.Map String Summary -> GadgetDef -> Body
+summariseGadget :: Integer -> Map.Map String Summary -> Body
                 -> Either Failure Summary
-summariseGadget modulus summaries def body = do
+summariseGadget modulus summaries body = do
   (branches, _) <- proveBody modulus summaries body
   guaranteed <- guaranteedNonzeroParams modulus summaries body
   Right Summary
@@ -444,9 +444,11 @@ searchWith modulus advice wirePolys _determined0 _nonzero0 targets = go
   where
     go depth branch0
       | infeasible = Right [brAssumptions branch]
-      | null undetermined = Right [brAssumptions branch]
-      | depth <= 0 = Left (failureFor branch)
-      | otherwise = tryCandidates (candidates branch)
+      | otherwise = case undetermined of
+          [] -> Right [brAssumptions branch]
+          target : _
+            | depth <= 0 -> Left (failureFor target)
+            | otherwise -> tryCandidates target (candidates branch)
       where
         branch = saturate modulus branch0
         infeasible = any isNonzeroConstant (brEquations branch)
@@ -456,8 +458,8 @@ searchWith modulus advice wirePolys _determined0 _nonzero0 targets = go
         undetermined =
           [ t | t <- targets, not (targetKnown wirePolys (brDetermined branch) (brZeroed branch) t) ]
 
-        tryCandidates [] = Left (failureFor branch)
-        tryCandidates (w : rest) =
+        tryCandidates target [] = Left (failureFor target)
+        tryCandidates target (w : rest) =
           let zeroBranch = branch
                 { brEquations = map (substituteZero w) (brEquations branch)
                 , brZeroed = Set.insert w (brZeroed branch)
@@ -469,14 +471,14 @@ searchWith modulus advice wirePolys _determined0 _nonzero0 targets = go
                 , brAssumed = Set.insert w (brAssumed branch) }
           in case (go (depth - 1) zeroBranch, go (depth - 1) nonzeroBranch) of
                (Right a, Right b) -> Right (a ++ b)
-               (Left a, Left b) -> preferDeeper a b `orElse` tryCandidates rest
-               (Left a, _) -> Left a `orElse` tryCandidates rest
-               (_, Left b) -> Left b `orElse` tryCandidates rest
+               (Left a, Left b) -> preferDeeper a b `orElse` tryCandidates target rest
+               (Left a, _) -> Left a `orElse` tryCandidates target rest
+               (_, Left b) -> Left b `orElse` tryCandidates target rest
 
-        failureFor b = Failure
-          { failTarget = head (if null undetermined then targets else undetermined)
-          , failAssumptions = brAssumptions b
-          , failFreeAdvice = [ w | w <- advice, not (w `Set.member` brDetermined b) ]
+        failureFor target = Failure
+          { failTarget = target
+          , failAssumptions = brAssumptions branch
+          , failFreeAdvice = [ w | w <- advice, not (w `Set.member` brDetermined branch) ]
           , failNote = Nothing }
 
     candidates branch = blocking ++ [ w | w <- others, not (w `elem` blocking) ]
