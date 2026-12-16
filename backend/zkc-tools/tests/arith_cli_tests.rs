@@ -8,6 +8,7 @@
 
 use std::io::Write;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn bin() -> &'static str {
     env!("CARGO_BIN_EXE_zkc-check")
@@ -15,8 +16,11 @@ fn bin() -> &'static str {
 
 /// Write text to a uniquely named temp file and return its path.
 fn temp(name: &str, contents: &str) -> std::path::PathBuf {
+    // Tests run in parallel threads of one process, so the pid alone is not unique.
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let mut path = std::env::temp_dir();
-    path.push(format!("zkc_f2_{}_{}", std::process::id(), name));
+    path.push(format!("zkc_f2_{}_{}_{}", std::process::id(), id, name));
     let mut file = std::fs::File::create(&path).unwrap();
     file.write_all(contents.as_bytes()).unwrap();
     path
