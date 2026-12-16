@@ -176,10 +176,13 @@ transcript rather than taken on trust.
 loop, so any modern GHC works.
 
 ```sh
-make -C compiler all                       # → compiler/build/zkc
-cd compiler && ghc -O0 -isrc -itests -outputdir build/test-objs \
-    -o build/spec tests/Spec.hs && ./build/spec
+make -C compiler all                       # → compiler/build/zkc (zkc.exe on Windows)
+make -C compiler test                      # frontend checks
 ```
+
+On Windows this runs from PowerShell as well as from Git Bash. Any GNU Make from
+3.81 on will do; `winget install -e --id GnuWin32.Make` installs one but does not
+put it on `PATH`, so add `C:\Program Files (x86)\GnuWin32\bin` yourself.
 
 **Backend.** Toolchain pinned in `rust-toolchain.toml`.
 

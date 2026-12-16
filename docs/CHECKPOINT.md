@@ -226,8 +226,7 @@ containers, mtl) — there is no package manager in the loop, so *any* modern GH
 works; the build just uses the active `ghc`.
 ```
 make -C compiler all                       # → compiler/build/zkc
-# tests:
-cd compiler && ghc -O0 -isrc -itests -outputdir build/test-objs -o build/spec tests/Spec.hs && ./build/spec
+make -C compiler test                      # frontend checks (172)
 ```
 
 **IDE / HLS.** Because this is a bare-`ghc` project (no cabal/stack), HLS needs
